@@ -167,76 +167,41 @@ const CheckInForm = (props) => {
     props.history.push(`/success?eventId=${eventId}`);
   };
 
-  const submitReturning = (returningUser, e = null) => {
+  const submitReturning = async (returningUser, e = null) => {
     e && e.preventDefault();
 
-    const answer = {
-      newMember: false,
+    const checkIn = {
+      userId: returningUser.user._id,
+      eventId: new URLSearchParams(props.location.search).get('eventId'),
     };
 
     if (reason !== '--SELECT ONE--') {
-      answer.attendanceReason = reason;
+      checkIn.attendanceReason = reason;
     }
 
-    const answerJson = JSON.stringify(answer);
-
     try {
-      fetch(`/api/users/${returningUser.user._id}`, {
-        method: 'PATCH',
-        body: answerJson,
+      const res = await fetch('/api/checkins/returning', {
+        method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'x-customrequired-header': headerToSend,
         },
-      })
-        .then((res) => {
-          if (res.ok) {
-            return res.json();
-          }
+        body: JSON.stringify(checkIn),
+      });
 
-          throw new Error(res.statusText);
-        })
-        .then((response) => {
-          const checkInForm = {
-            userId: `${returningUser?.user?._id}`,
-            eventId: new URLSearchParams(props.location.search).get('eventId'),
-          };
+      if (!res.ok) {
+        throw new Error(res.statusText);
+      }
 
-          return fetch('/api/checkins', {
-            method: 'POST',
-            body: JSON.stringify(checkInForm),
-            headers: {
-              'Content-Type': 'application/json',
-              'x-customrequired-header': headerToSend,
-            },
-          })
-            .then((res) => {
-              if (res.ok) {
-                return props.history.push('/success');
-              }
-              console.log('throwing new error in line 230');
-              throw new Error(res.statusText);
-            })
-            .catch((error) => {
-              console.log(error.error);
-              setIsError(true);
-              setErrorMessage(error);
-              setIsLoading(false);
-            });
-        })
-        .catch((error) => {
-          console.log(error);
-          setIsError(true);
-          setErrorMessage(error);
-          setIsLoading(false);
-        });
+      props.history.push('/success');
     } catch (error) {
       console.log(error);
+      // Clearing the user brings the CHECK IN button back so they can retry.
+      setUser(null);
       setIsError(true);
-      setErrorMessage(error);
+      setErrorMessage('Check-in failed. Please try again.');
       setIsLoading(false);
     }
-    // }
   };
 
   const submitNewProfile = (userForm) => {

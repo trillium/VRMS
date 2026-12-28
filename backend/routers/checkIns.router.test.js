@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 
 vi.mock('../models/checkIn.model.js');
+vi.mock('../models/user.model.js');
 
-import { CheckIn } from '../models/index.js';
+import { CheckIn, User } from '../models/index.js';
 import checkInsRouter from './checkIns.router.js';
 import express from 'express';
 import supertest from 'supertest';
@@ -79,6 +80,58 @@ describe('Unit tests for checkIns router', () => {
 
       expect(CheckIn.create).toHaveBeenCalledWith(newCheckIn);
       expect(response.status).toBe(201);
+    });
+  });
+
+  describe('returning-user check-in with POST /api/checkins/returning', () => {
+    const userId = '507f1f77bcf86cd799439011';
+
+    it('checks in an anonymous returning user', async () => {
+      User.findByIdAndUpdate.mockResolvedValue({ _id: userId });
+      CheckIn.create.mockResolvedValue({});
+
+      const response = await request
+        .post('/api/checkins/returning')
+        .send({ userId, eventId: 'event1', attendanceReason: 'Environment' });
+
+      expect(response.status).toBe(201);
+      expect(User.findByIdAndUpdate).toHaveBeenCalledWith(userId, {
+        newMember: false,
+        attendanceReason: 'Environment',
+      });
+      expect(CheckIn.create).toHaveBeenCalledWith({ userId, eventId: 'event1' });
+    });
+
+    it('changes no other user field, whatever the body asks for', async () => {
+      User.findByIdAndUpdate.mockResolvedValue({ _id: userId });
+      CheckIn.create.mockResolvedValue({});
+
+      await request
+        .post('/api/checkins/returning')
+        .send({ userId, eventId: 'event1', accessLevel: 'superadmin', email: 'x@example.com' });
+
+      expect(User.findByIdAndUpdate).toHaveBeenCalledWith(userId, { newMember: false });
+    });
+
+    it('rejects an id that is not an ObjectId', async () => {
+      const response = await request
+        .post('/api/checkins/returning')
+        .send({ userId: { $ne: null }, eventId: 'event1' });
+
+      expect(response.status).toBe(400);
+      expect(User.findByIdAndUpdate).not.toHaveBeenCalled();
+      expect(CheckIn.create).not.toHaveBeenCalled();
+    });
+
+    it('returns 404 and records nothing for an unknown user', async () => {
+      User.findByIdAndUpdate.mockResolvedValue(null);
+
+      const response = await request
+        .post('/api/checkins/returning')
+        .send({ userId, eventId: 'event1' });
+
+      expect(response.status).toBe(404);
+      expect(CheckIn.create).not.toHaveBeenCalled();
     });
   });
 });

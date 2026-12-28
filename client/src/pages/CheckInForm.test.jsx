@@ -31,7 +31,8 @@ const renderReturning = async (checkInStatus) => {
   fireEvent.change(container.querySelector('input[name="email"]'), {
     target: { value: 'volunteer@example.com' },
   });
-  fireEvent.click(screen.getByText('CHECK IN'));
+  // The button reads "CHECKING IN..." until the questions have loaded.
+  fireEvent.click(await screen.findByText('CHECK IN'));
   return { fetchMock, history };
 };
 
